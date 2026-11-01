@@ -1,0 +1,6 @@
+data/
+chunks.json
+index.pkl
+.venv/
+.env
+__pycache__/

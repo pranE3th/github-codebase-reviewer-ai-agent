@@ -1,0 +1,22 @@
+if the app is too slow...like db operations then it might be because the db server is located in uk or some different country
+
+using "sentence-transformers" is a free, no-API-key way to turn text into embeddings
+used pickel to store embeddings in .pkl
+------
+1. If the embedding is this:
+[0.12, -0.43, 0.77, 0.21, ...]
+
+Don't think of it as just X and Y.
+
+With a normal graph, we have 2 dimensions:
+
+[x, y]
+
+But an embedding might have 384 dimensions.
+
+So:
+
+[0.12, -0.43, 0.77, 0.21, ...]
+ ↑      ↑      ↑      ↑
+dim 1  dim 2  dim 3  dim 4
+---------
