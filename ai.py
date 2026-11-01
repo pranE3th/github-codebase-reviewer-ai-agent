@@ -17,7 +17,7 @@ print("Sending request...")
 
 try:
     completion = client.chat.completions.create(
-        model="google/gemma-3-4b-it",
+        model="mistralai/mistral-7b-instruct-v0.3",
         messages=[{"role": "user", "content": "Say hello in one sentence."}],
         max_tokens=50,
         stream=False,
