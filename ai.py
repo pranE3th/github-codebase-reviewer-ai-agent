@@ -17,7 +17,7 @@ print("Sending request...")
 
 try:
     completion = client.chat.completions.create(
-        model="deepseek-ai/deepseek-v4.1-flash",
+        model="google/gemma-3-4b-it",
         messages=[{"role": "user", "content": "Say hello in one sentence."}],
         max_tokens=50,
         stream=False,
