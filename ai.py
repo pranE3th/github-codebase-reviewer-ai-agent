@@ -1,29 +1,27 @@
+"""
+LLM client config — shared across the project.
+Uses NVIDIA's free API with nemotron-3.5-bolt.
+"""
+
 import os
 from dotenv import load_dotenv
 from openai import OpenAI
 
 load_dotenv()
 
-api_key = os.getenv("DEEPSEEK_API_KEY")
-print(f"Key found: {bool(api_key)}")
-print(f"Key starts with: {api_key[:10]}..." if api_key else "NO KEY")
-
 client = OpenAI(
     base_url="https://integrate.api.nvidia.com/v1",
-    api_key=api_key,
+    api_key=os.getenv("DEEPSEEK_API_KEY"),
 )
 
-print("Sending request...")
+MODEL = "nvidia/nemotron-3.5-bolt-e4b"
 
-try:
-    completion = client.chat.completions.create(
-        model="google/gemma-3-4b-it",
+
+# Quick test — only runs if you execute this file directly
+if __name__ == "__main__":
+    reply = client.chat.completions.create(
+        model=MODEL,
         messages=[{"role": "user", "content": "Say hello in one sentence."}],
         max_tokens=50,
-        stream=False,
     )
-    print("Response received!")
-    print("Full response:", completion)
-    print("Answer:", completion.choices[0].message.content)
-except Exception as e:
-    print(f"Error: {type(e).__name__}: {e}")
+    print(reply.choices[0].message.content)
