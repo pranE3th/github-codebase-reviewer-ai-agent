@@ -21,7 +21,7 @@ MODEL = "nvidia/nemotron-3.5-bolt-e4b"
 if __name__ == "__main__":
     reply = client.chat.completions.create(
         model=MODEL,
-        messages=[{"role": "user", "content": "Say hello in one sentence."}],
+        messages=[{"role": "user", "content": input()}],
         max_tokens=50,
     )
     print(reply.choices[0].message.content)
