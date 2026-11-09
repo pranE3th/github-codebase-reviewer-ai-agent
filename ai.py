@@ -17,7 +17,7 @@ print("Sending request...")
 
 try:
     completion = client.chat.completions.create(
-        model="nvidia/llama-3.1-nemotron-70b-instruct",
+        model="google/gemma-3-4b-it",
         messages=[{"role": "user", "content": "Say hello in one sentence."}],
         max_tokens=50,
         stream=False,
