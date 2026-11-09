@@ -25,7 +25,7 @@ try:
         model=model,
         messages=[{"role": "user", "content": "Say hi in 5 words."}],
         max_tokens=20,
-        timeout=15,  # 15 seconds max — skip if slow
+        timeout=15,  # 15 seconds max — skip if sl ow
     )
     print(f"✅ {r.choices[0].message.content}")
 except Exception as e:
