@@ -1,64 +1,179 @@
-"""Walk the cloned repo, split into chunks, embed them, save to index.pkl."""
+"""
+AST-aware ingestion: chunk Python files by function/class boundaries,
+never splitting mid-function. Then embed and save to a FAISS index.
 
+Why AST-aware?
+  Python's `ast` module parses code into a tree of nodes — each function,
+  class, or top-level statement is a node with a start line and end line.
+  We chunk along those real boundaries instead of arbitrary line counts.
+
+Why FAISS instead of pickle?
+  pickle + numpy cosine similarity works, but FAISS is a purpose-built
+  vector search library. It's faster, uses less memory, and is the industry
+  standard. It's also a keyword you want on your resume.
+"""
+
+import ast
 import json
-import pickle
+import os
+import sys
 from pathlib import Path
+
+import faiss
+import numpy as np
 from sentence_transformers import SentenceTransformer
 
-REPO_PATH = "data/requests"
+# --- Config ---
 CHUNKS_FILE = "chunks.json"
-INDEX_FILE = "index.pkl"
-CHUNK_LINES = 40
-OVERLAP_LINES = 10
+INDEX_FILE = "index.faiss"          # FAISS index replaces index.pkl
+EMBED_MODEL = "all-MiniLM-L6-v2"   # 384-dimensional embeddings
+MAX_CHUNK_LINES = 60                # if a function is longer than this, split it
+MIN_CHUNK_LINES = 3                 # skip tiny fragments (imports, blank lines)
 
-model = SentenceTransformer("all-MiniLM-L6-v2") #model used to convert chunks to embeddings
+model = SentenceTransformer(EMBED_MODEL)
 
+
+# ──────────────────────────────────────────────
+# Step 1: Find files
+# ──────────────────────────────────────────────
 
 def find_python_files(repo_path):
+    """Walk the repo and return all .py files, skipping hidden dirs."""
     return [p for p in Path(repo_path).rglob("*.py") if ".git" not in p.parts]
 
 
-def chunk_file(path):
-    lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
+# ──────────────────────────────────────────────
+# Step 2: AST-aware chunking
+# ──────────────────────────────────────────────
+
+def get_ast_chunks(source_code, file_path):
+    """
+    Parse Python source into an AST, then extract each top-level
+    function, class, or block as a separate chunk.
+
+    If a single node (e.g. a huge class) exceeds MAX_CHUNK_LINES,
+    we fall back to splitting it into overlapping windows — but at
+    least the split happens WITHIN that one node, not randomly.
+    """
+    try:
+        tree = ast.parse(source_code)
+    except SyntaxError:
+        # If the file has syntax errors, fall back to simple windowing
+        return fallback_chunk(source_code, file_path)
+
+    lines = source_code.splitlines()
     chunks = []
-    step = CHUNK_LINES - OVERLAP_LINES
-    start = 0
-    while start < len(lines):
-        window = lines[start:start + CHUNK_LINES]
-        if any(line.strip() for line in window):
+
+    for node in ast.iter_child_nodes(tree):
+        # Only nodes with line numbers (functions, classes, assignments, etc.)
+        if not hasattr(node, "lineno"):
+            continue
+
+        start = node.lineno - 1  # ast uses 1-based lines
+        end = node.end_lineno    # end_lineno is already the last line
+
+        node_lines = lines[start:end]
+
+        if len(node_lines) < MIN_CHUNK_LINES:
+            continue
+
+        if len(node_lines) <= MAX_CHUNK_LINES:
+            # Node fits in one chunk — perfect, keep it whole
             chunks.append({
-                "file_path": str(path),
+                "file_path": str(file_path),
                 "start_line": start + 1,
-                "end_line": start + len(window),
-                "content": "\n".join(window),
+                "end_line": end,
+                "content": "\n".join(node_lines),
+                "node_type": type(node).__name__,  # "FunctionDef", "ClassDef", etc.
             })
-        start += step
+        else:
+            # Node is too big (e.g. a 200-line class) — split with overlap
+            # but at least we're splitting within this one logical block
+            step = MAX_CHUNK_LINES - 10  # 10-line overlap
+            pos = 0
+            while pos < len(node_lines):
+                window = node_lines[pos:pos + MAX_CHUNK_LINES]
+                chunks.append({
+                    "file_path": str(file_path),
+                    "start_line": start + pos + 1,
+                    "end_line": start + pos + len(window),
+                    "content": "\n".join(window),
+                    "node_type": type(node).__name__,
+                })
+                pos += step
+
     return chunks
 
 
-def main():
-    files = find_python_files(REPO_PATH)
-    print(f"Found {len(files)} Python files")
+def fallback_chunk(source_code, file_path):
+    """
+    Fallback for files that can't be parsed (syntax errors, etc.).
+    Same fixed-window approach as your original ingest.py.
+    """
+    lines = source_code.splitlines()
+    chunks = []
+    step = MAX_CHUNK_LINES - 10
+    pos = 0
+    while pos < len(lines):
+        window = lines[pos:pos + MAX_CHUNK_LINES]
+        if any(line.strip() for line in window):
+            chunks.append({
+                "file_path": str(file_path),
+                "start_line": pos + 1,
+                "end_line": pos + len(window),
+                "content": "\n".join(window),
+                "node_type": "unknown",
+            })
+        pos += step
+    return chunks
 
+
+# ──────────────────────────────────────────────
+# Step 3: Embed and save
+# ──────────────────────────────────────────────
+
+def ingest_repo(repo_path):
+    """Full pipeline: find files → chunk → embed → save FAISS index."""
+    files = find_python_files(repo_path)
+    print(f"Found {len(files)} Python files in {repo_path}")
+
+    # Chunk all files
     all_chunks = []
     for f in files:
-        all_chunks.extend(chunk_file(f))
-    print(f"Split into {len(all_chunks)} chunks")
+        try:
+            source = f.read_text(encoding="utf-8", errors="ignore")
+            all_chunks.extend(get_ast_chunks(source, f))
+        except Exception as e:
+            print(f"  Skipping {f}: {e}")
 
+    print(f"Split into {len(all_chunks)} chunks (AST-aware)")
+
+    # Save chunk metadata (text + file paths) as JSON
     with open(CHUNKS_FILE, "w", encoding="utf-8") as fh:
         json.dump(all_chunks, fh, indent=2)
 
-    print("Embedding chunks (first run downloads the model, ~90MB, one-time)...")
-    embeddings = model.encode(
-        [c["content"] for c in all_chunks],
-        show_progress_bar=True,
-    )
+    # Embed all chunks
+    print("Embedding chunks...")
+    texts = [c["content"] for c in all_chunks]
+    embeddings = model.encode(texts, show_progress_bar=True)
+    embeddings = np.array(embeddings, dtype="float32")
 
-    with open(INDEX_FILE, "wb") as fh:
-        pickle.dump({"chunks": all_chunks, "embeddings": embeddings}, fh)
+    # Normalize vectors (so FAISS inner-product = cosine similarity)
+    faiss.normalize_L2(embeddings)
 
-    print(f"Saved {len(all_chunks)} embedded chunks to {INDEX_FILE}")
+    # Build FAISS index
+    dimension = embeddings.shape[1]  # 384 for MiniLM
+    index = faiss.IndexFlatIP(dimension)  # IP = Inner Product (cosine after normalization)
+    index.add(embeddings)
 
+    faiss.write_index(index, INDEX_FILE)
+    print(f"Saved FAISS index ({len(all_chunks)} vectors, {dimension}d) to {INDEX_FILE}")
+
+
+# ──────────────────────────────────────────────
+# Run it
+# ──────────────────────────────────────────────
 
 if __name__ == "__main__":
-    main()
+    repo = sys.argv[1] if len(sys.argv) > 1 else "data/requests"
+    ingest_repo(repo)
