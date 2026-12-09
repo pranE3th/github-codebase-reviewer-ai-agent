@@ -20,3 +20,13 @@ So:
  ↑      ↑      ↑      ↑
 dim 1  dim 2  dim 3  dim 4
 ---------
+
+---------------
+You asked "How does the requests library send a POST request?", and it answered with a docstring usage example from data\requests\src\requests\__init__.py (requests.post(...)), instead of explaining the actual implementation (api.py → sessions.py → adapters.py).
+
+Why? Because naive RAG gets one blind shot: it grabbed the top 5 chunks from FAISS, __init__.py's docstring happened to match the words "POST" and "requests", and the LLM wasn't allowed to look anywhere else.
+
+This is the exact problem Phase 2 (LangGraph Agent) solves. Instead of one blind search, the agent gets tools (semantic_search, grep, read_file, list_directory) and can say:
+
+"Wait, __init__.py is just a docstring. Let me grep for def post and read api.py to trace how it actually works."
+---------------------------
