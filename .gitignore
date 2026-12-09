@@ -1,6 +1,7 @@
 data/
 chunks.json
 index.pkl
+index.faiss
 .venv/
 .env
 __pycache__/
