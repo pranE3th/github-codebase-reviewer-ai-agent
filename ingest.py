@@ -11,7 +11,7 @@ Why FAISS instead of pickle?
   pickle + numpy cosine similarity works, but FAISS is a purpose-built
   vector search library. It's faster, uses less memory, and is the industry
   standard. It's also a keyword you want on your resume.
-"""
+""" 
 
 import ast
 import json
