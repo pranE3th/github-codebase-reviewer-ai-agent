@@ -46,61 +46,80 @@ def find_python_files(repo_path):
 # Step 2: AST-aware chunking
 # ──────────────────────────────────────────────
 
+def split_node(lines, start, end, file_path, node_type, header=""):
+    """Turn one AST node (function, method, or class) into 1+ chunks."""
+    node_lines = lines[start:end]
+    if len(node_lines) < MIN_CHUNK_LINES:
+        return []
+
+    if len(node_lines) <= MAX_CHUNK_LINES:
+        return [{
+            "file_path": str(file_path),
+            "start_line": start + 1,
+            "end_line": end,
+            "content": header + "\n".join(node_lines),
+            "node_type": node_type,
+        }]
+
+    # Only fall back to overlapping windows if a single method/function is still huge
+    chunks = []
+    step = MAX_CHUNK_LINES - 10  # 10-line overlap
+    pos = 0
+    while pos < len(node_lines):
+        window = node_lines[pos:pos + MAX_CHUNK_LINES]
+        chunks.append({
+            "file_path": str(file_path),
+            "start_line": start + pos + 1,
+            "end_line": start + pos + len(window),
+            "content": header + "\n".join(window),
+            "node_type": node_type,
+        })
+        if pos + MAX_CHUNK_LINES >= len(node_lines):
+            break
+        pos += step
+    return chunks
+
+
 def get_ast_chunks(source_code, file_path):
     """
-    Parse Python source into an AST, then extract each top-level
-    function, class, or block as a separate chunk.
-
-    If a single node (e.g. a huge class) exceeds MAX_CHUNK_LINES,
-    we fall back to splitting it into overlapping windows — but at
-    least the split happens WITHIN that one node, not randomly.
+    Parse Python source into an AST.
+    - Small classes & top-level functions stay whole.
+    - Large classes are split into their individual methods (with class name attached).
     """
     try:
         tree = ast.parse(source_code)
     except SyntaxError:
-        # If the file has syntax errors, fall back to simple windowing
         return fallback_chunk(source_code, file_path)
 
     lines = source_code.splitlines()
     chunks = []
 
     for node in ast.iter_child_nodes(tree):
-        # Only nodes with line numbers (functions, classes, assignments, etc.)
         if not hasattr(node, "lineno"):
             continue
 
-        start = node.lineno - 1  # ast uses 1-based lines
-        end = node.end_lineno    # end_lineno is already the last line
+        start = node.lineno - 1
+        end = node.end_lineno
 
-        node_lines = lines[start:end]
-
-        if len(node_lines) < MIN_CHUNK_LINES:
-            continue
-
-        if len(node_lines) <= MAX_CHUNK_LINES:
-            # Node fits in one chunk — perfect, keep it whole
-            chunks.append({
-                "file_path": str(file_path),
-                "start_line": start + 1,
-                "end_line": end,
-                "content": "\n".join(node_lines),
-                "node_type": type(node).__name__,  # "FunctionDef", "ClassDef", etc.
-            })
+        # If a class is too big, split it into its methods instead of random 60-line slices
+        if isinstance(node, ast.ClassDef) and (end - start) > MAX_CHUNK_LINES:
+            header = f"# class {node.name}\n"
+            for child in node.body:
+                if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    chunks.extend(
+                        split_node(
+                            lines,
+                            child.lineno - 1,
+                            child.end_lineno,
+                            file_path,
+                            f"Method ({node.name})",
+                            header=header,
+                        )
+                    )
         else:
-            # Node is too big (e.g. a 200-line class) — split with overlap
-            # but at least we're splitting within this one logical block
-            step = MAX_CHUNK_LINES - 10  # 10-line overlap
-            pos = 0
-            while pos < len(node_lines):
-                window = node_lines[pos:pos + MAX_CHUNK_LINES]
-                chunks.append({
-                    "file_path": str(file_path),
-                    "start_line": start + pos + 1,
-                    "end_line": start + pos + len(window),
-                    "content": "\n".join(window),
-                    "node_type": type(node).__name__,
-                })
-                pos += step
+            chunks.extend(
+                split_node(lines, start, end, file_path, type(node).__name__)
+            )
 
     return chunks
 
