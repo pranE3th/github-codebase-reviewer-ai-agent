@@ -12,9 +12,10 @@ load_dotenv()
 client = OpenAI(
     base_url="https://integrate.api.nvidia.com/v1",
     api_key=os.getenv("DEEPSEEK_API_KEY"),
+    timeout=30,
 )
 
-MODEL = "nvidia/nemotron-3.5-bolt-e4b"
+MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"
 
 
 # Quick test — only runs if you execute this file directly
