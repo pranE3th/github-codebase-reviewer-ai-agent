@@ -1,0 +1,52 @@
+[
+  {
+    "question": "how are redirects handled",
+    "expected": ["def resolve_redirects"],
+    "note": "starter example — single place"
+  },
+  {
+    "question": "how is basic auth built",
+    "expected": ["HTTPBasicAuth"],
+    "note": "starter example — single place"
+  },
+  {
+    "question": "how are cookies stored",
+    "expected": ["RequestsCookieJar"],
+    "note": "starter example — single place"
+  },
+  {
+    "question": "",
+    "expected": [""],
+    "note": "TODO (open data/requests/src/requests/api.py)"
+  },
+  {
+    "question": "",
+    "expected": [""],
+    "note": "TODO (open data/requests/src/requests/adapters.py)"
+  },
+  {
+    "question": "",
+    "expected": [""],
+    "note": "TODO (open data/requests/src/requests/hooks.py)"
+  },
+  {
+    "question": "",
+    "expected": [""],
+    "note": "TODO (open data/requests/src/requests/exceptions.py)"
+  },
+  {
+    "question": "",
+    "expected": [""],
+    "note": "TODO (open data/requests/src/requests/structures.py)"
+  },
+  {
+    "question": "",
+    "expected": ["", ""],
+    "note": "TODO multi-place question (2 files — e.g. api.py + sessions.py)"
+  },
+  {
+    "question": "",
+    "expected": ["", ""],
+    "note": "TODO multi-place question (2 files — e.g. models.py + utils.py)"
+  }
+]

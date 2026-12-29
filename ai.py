@@ -20,9 +20,18 @@ MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"
 
 # Quick test — only runs if you execute this file directly
 if __name__ == "__main__":
-    reply = client.chat.completions.create(
-        model=MODEL,
-        messages=[{"role": "user", "content": input()}],
-        max_tokens=50,
-    )
-    print(reply.choices[0].message.content)
+    question = input("Ask: ")
+    ans = None
+
+    for attempt in range(3):  # max 3 tries — never loops forever
+        reply = client.chat.completions.create(
+            model=MODEL,
+            messages=[{"role": "user", "content": question}],
+            max_tokens=500,   # enough room to think + answer
+        )
+        ans = reply.choices[0].message.content
+        if ans:
+            break
+        print(f"Empty answer, retrying ({attempt + 1}/3)...")
+
+    print(ans or "Still empty after 3 tries.")

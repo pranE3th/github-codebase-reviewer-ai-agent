@@ -57,7 +57,7 @@ def ask_with_context(question, top_k=5):
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": question},
         ],
-        max_tokens=1024,
+        max_tokens=4096,
     )
 
     # Step 4: Return the answer
