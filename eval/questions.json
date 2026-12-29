@@ -2,51 +2,51 @@
   {
     "question": "how are redirects handled",
     "expected": ["def resolve_redirects"],
-    "note": "starter example — single place"
+    "note": "sessions.py (starter example)"
   },
   {
     "question": "how is basic auth built",
     "expected": ["HTTPBasicAuth"],
-    "note": "starter example — single place"
+    "note": "auth.py (starter example)"
   },
   {
     "question": "how are cookies stored",
     "expected": ["RequestsCookieJar"],
-    "note": "starter example — single place"
+    "note": "cookies.py (starter example)"
   },
   {
-    "question": "",
-    "expected": [""],
-    "note": "TODO (open data/requests/src/requests/api.py)"
+    "question": "how does requests send a POST request",
+    "expected": ["def post", "def request"],
+    "note": "multi-place: api.py + sessions.py"
   },
   {
-    "question": "",
-    "expected": [""],
-    "note": "TODO (open data/requests/src/requests/adapters.py)"
+    "question": "how are SSL certificates verified",
+    "expected": ["def cert_verify"],
+    "note": "adapters.py"
   },
   {
-    "question": "",
-    "expected": [""],
-    "note": "TODO (open data/requests/src/requests/hooks.py)"
+    "question": "how are event hooks executed",
+    "expected": ["def dispatch_hook"],
+    "note": "hooks.py"
   },
   {
-    "question": "",
-    "expected": [""],
-    "note": "TODO (open data/requests/src/requests/exceptions.py)"
+    "question": "what exception is raised on a read timeout",
+    "expected": ["class ReadTimeout"],
+    "note": "exceptions.py"
   },
   {
-    "question": "",
-    "expected": [""],
-    "note": "TODO (open data/requests/src/requests/structures.py)"
+    "question": "how are HTTP headers stored without caring about uppercase or lowercase",
+    "expected": ["CaseInsensitiveDict"],
+    "note": "structures.py"
   },
   {
-    "question": "",
-    "expected": ["", ""],
-    "note": "TODO multi-place question (2 files — e.g. api.py + sessions.py)"
+    "question": "how does a Session prepare and send a request",
+    "expected": ["def prepare_request", "def send"],
+    "note": "multi-place: sessions.py + adapters.py"
   },
   {
-    "question": "",
-    "expected": ["", ""],
-    "note": "TODO multi-place question (2 files — e.g. models.py + utils.py)"
+    "question": "how are default hooks created and merged with session hooks",
+    "expected": ["def default_hooks", "def merge_hooks"],
+    "note": "multi-place: hooks.py + sessions.py"
   }
 ]
